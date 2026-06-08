@@ -1,0 +1,98 @@
+Service:
+  RegionId: cn-hongkong
+  DeployType: ros
+  DeployMetadata:
+    ServiceInstanceNameRule:
+      Prefix: aionui
+      UseDefaultValue: false
+    SupplierDeployMetadata:
+      ArtifactRelation:
+        ecs_image:
+          ArtifactId: ${Artifact.EcsImage.ArtifactId}
+          ArtifactVersion: draft
+    TemplateConfigs:
+    - Name: ECS单机版
+      Url: 'ros_templates/template.yaml'
+      ArchitectureDiagramUrl: 'resources/architecture/architecture.jpg'
+      AllowedRegions:
+      - cn-qingdao
+      - cn-beijing
+      - cn-zhangjiakou
+      - cn-huhehaote
+      - cn-hangzhou
+      - cn-shanghai
+      - cn-shenzhen
+      - cn-chengdu
+      - cn-hongkong
+      - ap-southeast-1
+      - ap-southeast-3
+      - ap-southeast-5
+      - ap-northeast-1
+      - us-west-1
+      - us-east-1
+      - eu-central-1
+      - eu-west-1
+      - me-east-1
+  ServiceType: private
+  ServiceInfo:
+    # 英文版可以再配置Locale为en-US的服务信息
+  - Locale: zh-CN
+    ShortDescription: AionUi 是一款免费开源的 AI Agent 协作平台，支持 Claude Code、Cursor Agent 
+      等十余种 AI 代理统一管理，提供远程 Web 访问、定时任务自动化和多平台消息集成。基于 Bun 和 React 构建，内置 SQLite 
+      数据持久化，适合通过阿里云计算巢一键部署至云端实现全天候 AI 协作。
+    Image: resources/icons/service_logo.png
+    Name: AionUi社区版
+Artifact:
+  EcsImage:
+    ArtifactType: EcsImage
+    ArtifactName: ecs_image_aionui
+    Description: aionui EcsImage
+    SupportRegionIds:
+    - cn-qingdao
+    - cn-beijing
+    - cn-zhangjiakou
+    - cn-huhehaote
+    - cn-hangzhou
+    - cn-shanghai
+    - cn-shenzhen
+    - cn-chengdu
+    - cn-hongkong
+    - ap-southeast-1
+    - ap-southeast-3
+    - ap-southeast-5
+    - ap-northeast-1
+    - us-west-1
+    - us-east-1
+    - eu-central-1
+    - eu-west-1
+    - me-east-1
+    ArtifactProperty:
+      RegionId: cn-hongkong
+    ArtifactBuildProperty:
+      RegionId: cn-hongkong
+      SourceImageId: "aliyun/services/computenest/images/aliyun_3_2104_docker_26"
+      CommandType: RunShellScript
+      Timeout: 10800
+      CommandContent: |
+        #!/bin/bash
+        set -e
+        REPO_URL="https://github.com/iOfficeAI/AionUi"
+        APP_NAME="aionui"
+        TEMP_DIR="/tmp/${APP_NAME}-$(date +%s)"
+
+        git clone --depth 1 "${REPO_URL}" "${TEMP_DIR}"
+        mkdir -p "/opt/${APP_NAME}"
+        cp -r "${TEMP_DIR}/." "/opt/${APP_NAME}/"
+        rm -rf "${TEMP_DIR}"
+
+        cd "/opt/${APP_NAME}"
+
+        # Fix Dockerfile: copy packages/ before bun install for workspace resolution
+        sed -i '/^COPY patches\/ .\/patches\//a COPY packages/ ./packages/' Dockerfile
+
+        docker build -t "${APP_NAME}" .
+
+        # === BUILD-TIME VALIDATION (StartCommandContent) ===
+        mkdir -p "/opt/${APP_NAME}/data"
+        docker rm -f "${APP_NAME}" 2>/dev/null || true
+        docker run -d -p 3000:3000 -v "/opt/${APP_NAME}/data:/data" --name "${APP_NAME}" "${APP_NAME}"
